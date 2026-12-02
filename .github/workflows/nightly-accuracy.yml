@@ -85,14 +85,16 @@ jobs:
             -p 'cpc-fixtures.tar.zst' -p 'SHA256SUMS'
           grep ' cpc-fixtures.tar.zst$' SHA256SUMS | sha256sum -c -
           tar --zstd -xf 'cpc-fixtures.tar.zst'
-          echo "EMU198X_CPC_ROM=$(pwd)/cpc-fixtures/roms/cpc464.rom" >> "$GITHUB_ENV"
-          echo "EMU198X_CPC_6128_ROM=$(pwd)/cpc-fixtures/roms/cpc6128.rom" >> "$GITHUB_ENV"
-          echo "EMU198X_CPC6128_ROM=$(pwd)/cpc-fixtures/roms/cpc6128.rom" >> "$GITHUB_ENV"
-          echo "EMU198X_CPC664_ROM=$(pwd)/cpc-fixtures/roms/cpc664.rom" >> "$GITHUB_ENV"
-          echo "EMU198X_CPC_AMSDOS_ROM=$(pwd)/cpc-fixtures/roms/cpcados.rom" >> "$GITHUB_ENV"
-          echo "EMU198X_CPC_ROM_DIR=$(pwd)/cpc-fixtures/roms" >> "$GITHUB_ENV"
-          echo "EMU198X_CPC_SHAKER_DSK=$(pwd)/cpc-fixtures/shaker26.dsk" >> "$GITHUB_ENV"
-          echo "EMU198X_CPC_CDT=$(pwd)/cpc-fixtures/ascend.cdt" >> "$GITHUB_ENV"
+          {
+            echo "EMU198X_CPC_ROM=$(pwd)/cpc-fixtures/roms/cpc464.rom"
+            echo "EMU198X_CPC_6128_ROM=$(pwd)/cpc-fixtures/roms/cpc6128.rom"
+            echo "EMU198X_CPC6128_ROM=$(pwd)/cpc-fixtures/roms/cpc6128.rom"
+            echo "EMU198X_CPC664_ROM=$(pwd)/cpc-fixtures/roms/cpc664.rom"
+            echo "EMU198X_CPC_AMSDOS_ROM=$(pwd)/cpc-fixtures/roms/cpcados.rom"
+            echo "EMU198X_CPC_ROM_DIR=$(pwd)/cpc-fixtures/roms"
+            echo "EMU198X_CPC_SHAKER_DSK=$(pwd)/cpc-fixtures/shaker26.dsk"
+            echo "EMU198X_CPC_CDT=$(pwd)/cpc-fixtures/ascend.cdt"
+          } >> "$GITHUB_ENV"
 
       - name: Run cpc-fixtures
         run: cargo test --release -p emu198x-common-amstrad-cpc -p emu198x-machine-amstrad-cpc464 -p emu198x-machine-amstrad-cpc664 -p emu198x-machine-amstrad-cpc6128 -p emu198x-runtime-amstrad-cpc -- --include-ignored --nocapture

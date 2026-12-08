@@ -121,6 +121,11 @@ impl AmstradCpc {
     pub fn cpu(&self) -> &Z80 {
         dispatch!(self, m => m.cpu())
     }
+    /// Adds a diagnostic observer to the active CPU bus.
+    pub fn observe_cpu_bus(&mut self, observer: impl FnMut(u64, &Z80) + Send + Sync + 'static) {
+        dispatch!(self, m => m.observe_cpu_bus(observer));
+    }
+
     /// Delegate to the selected physical owner.
     pub fn cpu_mut(&mut self) -> &mut Z80 {
         dispatch!(self, m => m.cpu_mut())

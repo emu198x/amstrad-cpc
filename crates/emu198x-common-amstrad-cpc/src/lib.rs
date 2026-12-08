@@ -405,6 +405,8 @@ const RAM_CONFIGS: [[usize; 4]; 8] = [
 /// Amstrad CPC — a 464 by default, a 6128 when built with [`CpcModel::Cpc6128`].
 #[derive(Serialize, Deserialize)]
 pub struct AmstradCpc {
+    #[serde(skip)]
+    cpu_bus_observer: Option<CpuBusObserver>,
     cpu: Z80,
     gate_array: GateArray,
     crtc: Crtc6845,
@@ -481,7 +483,16 @@ pub struct AmstradCpc {
     prev_vsync: bool,
 }
 
+type CpuBusObserver = Box<dyn FnMut(u64, &Z80) + Send + Sync>;
+
 impl AmstradCpc {
+    /// Observes CPU pins on each master half-cycle after bus service.
+    ///
+    /// The host observer is excluded from snapshots.
+    pub fn observe_cpu_bus(&mut self, observer: impl FnMut(u64, &Z80) + Send + Sync + 'static) {
+        self.cpu_bus_observer = Some(Box::new(observer));
+    }
+
     /// Build a CPC464 from its 32 KB firmware image: 16 KB OS followed by
     /// 16 KB BASIC, which is the layout MAME's `cpc464.rom` uses and the one
     /// `~/.emu198x/roms/amstrad-cpc/cpc464.rom` is assembled to.
@@ -545,6 +556,7 @@ impl AmstradCpc {
             fdc_motor: false,
             cpu_tstates: 0,
             cadence_hc: 0,
+            cpu_bus_observer: None,
             frame_count: 0,
             native_frame_ready: false,
             monitor: MonitorScan::default(),
@@ -1360,6 +1372,9 @@ impl Z80Machine for AmstradCpc {
     fn tick_cpu_and_bus(&mut self) {
         self.cpu.tick();
         self.handle_bus();
+        if let Some(observe) = &mut self.cpu_bus_observer {
+            observe(self.cadence_hc, &self.cpu);
+        }
     }
 
     fn tick_chips(&mut self) {

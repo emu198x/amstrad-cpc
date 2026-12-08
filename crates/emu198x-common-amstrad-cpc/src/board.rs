@@ -132,6 +132,11 @@ impl<B: CpcBoard> CpcCore<B> {
     pub fn cpu(&self) -> &Z80 {
         self.state.cpu()
     }
+    /// Adds a diagnostic observer to the active CPU bus.
+    pub fn observe_cpu_bus(&mut self, observer: impl FnMut(u64, &Z80) + Send + Sync + 'static) {
+        self.state.observe_cpu_bus(observer);
+    }
+
     /// Delegate to this board’s shared hardware.
     pub fn cpu_mut(&mut self) -> &mut Z80 {
         self.state.cpu_mut()

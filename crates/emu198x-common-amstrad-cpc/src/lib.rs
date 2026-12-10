@@ -23,7 +23,7 @@
 //! of 2026-08-13 measured them. `tests/cpu_rate.rs` holds this machine to the
 //! same figure from its first commit rather than acquiring the defect and
 //! discovering it later. See
-//! `knowledge/decisions/z80-validation-surface.md`.
+//! <https://github.com/emu198x/emu198x/blob/main/decisions/z80-validation-surface.md>.
 //!
 //! # `/WAIT`
 //!
@@ -51,7 +51,8 @@
 //! registers at `&FB7E`/`&FB7F` and the drive-motor latch at `&FA7E`. Its
 //! interrupt line is not connected: AMSDOS polls the main status register.
 //! Discs go in with [`AmstradCpc::insert_disk`]. AMSDOS itself, upper ROM 7,
-//! is not fitted yet, so the firmware does not know the drive is there.
+//! goes in with [`AmstradCpc::fit_upper_rom`]; until it is fitted the firmware
+//! does not know the drive is there.
 //!
 //! # Video
 //!
@@ -155,7 +156,7 @@ const DOTS_PER_CHAR: usize = 16;
 /// This used to be 48, from Caprice32's `CPC_VISIBLE_SCR_WIDTH`: that
 /// emulator's visible window of `4 + 40 + 4`. Another emulator's crop is not a
 /// television's, and 48 of 52 is the 92% the #1054 audit read. See
-/// `knowledge/decisions/the-framebuffer-is-the-sets-window.md`.
+/// <https://github.com/emu198x/emu198x/blob/main/decisions/the-framebuffer-is-the-sets-window.md>.
 const VISIBLE_CHARS: u32 = 52;
 
 /// Scan lines a PAL set displays.
@@ -468,7 +469,7 @@ pub struct AmstradCpc {
     monitor: MonitorScan,
 
     /// Visible display, ARGB32. Per
-    /// `knowledge/decisions/framebuffer-pixel-format.md` the format is the
+    /// <https://github.com/emu198x/emu198x/blob/main/decisions/framebuffer-pixel-format.md> the format is the
     /// chip's own choice; the Gate Array resolves pens to colours itself
     /// through `decode_byte_rgb`, so writing ARGB directly costs nothing.
     framebuffer: Vec<u32>,

@@ -2,7 +2,7 @@
 //!
 //! A 464 has 64 KB and no PAL; a 6128 has 128 KB and eight configurations
 //! selected by a `%11xxxxxx` write to the Gate Array's port. The table is in
-//! `reference/by-system/amstrad-cpc/cpc-reference.md` §3 and matches
+//! The Anatomy of the CPCs, vol. 1 (Bruckmann, Englisch, Gerits and Steigers; Data Becker, 1985), on RAM bank switching, and matches
 //! Caprice32's `ga_init_banking`.
 //!
 //! These run without firmware: `with_model` only needs 32 KB of *something*,

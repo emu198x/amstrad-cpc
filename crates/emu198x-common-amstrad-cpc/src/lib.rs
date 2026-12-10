@@ -390,7 +390,7 @@ impl CpcModel {
 /// Banks 0-3 are the base 64 KB, 4-7 the second. Configuration 0 is the
 /// identity, which is what a 464 is permanently in.
 ///
-/// From `reference/by-system/amstrad-cpc/cpc-reference.md` §3, and matching
+/// From The Anatomy of the CPCs, vol. 1 (Bruckmann, Englisch, Gerits and Steigers; Data Becker, 1985), on RAM bank switching, and matching
 /// Caprice32's `ga_init_banking` table (`src/cap32.cpp`) entry for entry.
 const RAM_CONFIGS: [[usize; 4]; 8] = [
     [0, 1, 2, 3],

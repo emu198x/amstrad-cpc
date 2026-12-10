@@ -13,7 +13,7 @@
 //! That is the axis the Spectrum cannot vary. The Spectrum's ULA asserts
 //! `/INT` on a raster schedule; the CPC's Gate Array raises it from a 6-bit
 //! HSync counter driven by the CRTC. The decision record
-//! `knowledge/decisions/zilog-z80-samples-int-at-the-instruction-boundary.md`
+//! <https://github.com/emu198x/emu198x/blob/main/decisions/zilog-z80-samples-int-at-the-instruction-boundary.md>
 //! is adopted *pending* exactly this cross-machine check.
 //!
 //! Two of the five modules carry the interrupt tests — `SHAKE26B` and

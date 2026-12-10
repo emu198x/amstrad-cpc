@@ -4,7 +4,7 @@
 //! function that calls it once while counting a whole T-state runs the CPU at
 //! half speed. Nine of the workspace's Z80 machines did exactly that until the
 //! 2026-08-13 sweep measured them; see
-//! `knowledge/decisions/z80-validation-surface.md`.
+//! <https://github.com/emu198x/emu198x/blob/main/decisions/z80-validation-surface.md>.
 //!
 //! This gate exists from the CPC's first commit rather than being added after
 //! the defect is found, because a *uniform* halving is invisible to everything
@@ -16,11 +16,11 @@
 //! The real CPC's Gate Array stretches every Z80 M-cycle to a multiple of four
 //! T-states, so instructions cost more than Zilog's figures and the effective
 //! rate is about 3.3 MHz — the official CPC464 firmware guide says so outright.
-//! That is **not modelled yet**: `/WAIT` has no oracle among the vendored
-//! emulators, none of which drives it as a pin. So this asserts the unstretched
-//! Zilog figure, which is what the machine currently implements. When `/WAIT`
-//! lands, this test *should* fail, and the new expected figure belongs here with
-//! its derivation.
+//! This machine drives the Gate Array's `/WAIT` as a pin, but a `NOP` is
+//! natively four T-states and already on that grid, so the stretch leaves its
+//! cost at the unstretched Zilog figure, which is what this asserts. This
+//! test therefore passes whether or not `/WAIT` is modelled; `microsecond_grid.rs`
+//! holds the instructions that do move off the grid.
 
 use emu198x_common_amstrad_cpc::AmstradCpc;
 use emu198x_zilog_z80::Z80Stepper;

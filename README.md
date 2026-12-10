@@ -77,7 +77,7 @@ do not run on the public CI.
 |---|---|
 | Whole-instruction timing on the microsecond grid (needs firmware) | The CPC464 firmware guide's statement that memory accesses fall on microsecond boundaries |
 | Interrupt cost: `RST $38` at 16 T-states, interrupt call at 20 | Longshot's *Amstrad CPC CRTC Compendium* v1.10, section 27.4 (needs firmware) |
-| 6128 RAM configurations | `reference/by-system/amstrad-cpc/cpc-reference.md` section 3, and Caprice32's `ga_init_banking` |
+| 6128 RAM configurations | The Anatomy of the CPCs, vol. 1 (Bruckmann, Englisch, Gerits and Steigers; Data Becker, 1985), RAM bank switching, and Caprice32's `ga_init_banking` |
 | Z80 clock rate | The machine's own constants. It asserts the unstretched 4 T-state `NOP`, so it does not check `/WAIT` |
 | Firmware boot, typed keys, disc `CAT` and `RUN`, tape loading (needs firmware) | Behaviour of the real firmware: the tests pass if it reaches its palette, runs a typed `POKE`, reads a catalogue through AMSDOS, or loads a tape. No other source is named |
 | SHAKER | It loads and runs. The tests do not read its results |

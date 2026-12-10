@@ -218,7 +218,7 @@ const SHIFT_BIT: u8 = 5;
 /// combinations and the keypad are reachable through [`AmstradCpc::press_key`]
 /// directly. Rows and bits are MAME's `kbrow.N` port definitions for `cpc464`,
 /// cross-checked against Caprice32's `InputMapper::cpc_kbd`
-/// (`emulators/amstrad-cpc/caprice32/src/keyboard.cpp`), whose scancodes read
+/// (`src/keyboard.cpp`), whose scancodes read
 /// as `0xRB`. Caprice32 is where `^` and the five Shift-ed legends below it
 /// came from: they are keys a CPC464 has and this table did not, so a caller
 /// typing `{` was told the machine could not produce it.

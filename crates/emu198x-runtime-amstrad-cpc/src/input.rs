@@ -8,7 +8,7 @@
 //! machine's own character map, so there is one table per fact.
 //!
 //! Matrix positions are Caprice32's `InputMapper::cpc_kbd` table
-//! (`emulators/amstrad-cpc/caprice32/src/keyboard.cpp`), whose scancodes encode
+//! (`src/keyboard.cpp`), whose scancodes encode
 //! the cell as `0xRB` — row in the high nibble, bit in the low; Shift (`0x25`)
 //! and Control (`0x27`) are hard-coded in its `applyKeypress`. The printable
 //! keys there agree with the machine crate's own table, which came from MAME's

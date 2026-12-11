@@ -99,6 +99,7 @@ use emu198x_z80_cadence::Z80Machine;
 use emu198x_zilog_z80::BusOp;
 pub use emu198x_zilog_z80::Z80;
 use serde::{Deserialize, Serialize};
+use std::panic::AssertUnwindSafe;
 
 /// T-states per CRTC character clock: 4 MHz CPU against a 1 MHz CRTC.
 const TSTATES_PER_CRTC_TICK: u32 = 4;
@@ -406,8 +407,11 @@ const RAM_CONFIGS: [[usize; 4]; 8] = [
 /// Amstrad CPC — a 464 by default, a 6128 when built with [`CpcModel::Cpc6128`].
 #[derive(Serialize, Deserialize)]
 pub struct AmstradCpc {
+    // An observer only reads the pin state it is handed, so a panic inside
+    // one cannot leave the machine half-updated. Without `AssertUnwindSafe`
+    // the boxed closure would make the whole machine type `!UnwindSafe`.
     #[serde(skip)]
-    cpu_bus_observer: Option<CpuBusObserver>,
+    cpu_bus_observer: Option<AssertUnwindSafe<CpuBusObserver>>,
     cpu: Z80,
     gate_array: GateArray,
     crtc: Crtc6845,
@@ -491,7 +495,7 @@ impl AmstradCpc {
     ///
     /// The host observer is excluded from snapshots.
     pub fn observe_cpu_bus(&mut self, observer: impl FnMut(u64, &Z80) + Send + Sync + 'static) {
-        self.cpu_bus_observer = Some(Box::new(observer));
+        self.cpu_bus_observer = Some(AssertUnwindSafe(Box::new(observer)));
     }
 
     /// Build a CPC464 from its 32 KB firmware image: 16 KB OS followed by
@@ -1374,7 +1378,7 @@ impl Z80Machine for AmstradCpc {
         self.cpu.tick();
         self.handle_bus();
         if let Some(observe) = &mut self.cpu_bus_observer {
-            observe(self.cadence_hc, &self.cpu);
+            (observe.0)(self.cadence_hc, &self.cpu);
         }
     }
 
@@ -1425,6 +1429,16 @@ impl emu198x_zilog_z80::Z80Stepper for AmstradCpc {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn assert_auto_traits<T: std::panic::UnwindSafe + std::panic::RefUnwindSafe + Send + Sync>() {}
+
+    /// The CPU bus observer must not cost the machine its auto traits; losing
+    /// them is a semver break for every downstream crate.
+    #[test]
+    fn machine_types_keep_their_auto_traits() {
+        assert_auto_traits::<AmstradCpc>();
+        assert_auto_traits::<crate::board::CpcCore<crate::board::tests::TestBoard>>();
+    }
 
     /// The CRTC set up as the firmware leaves it for a 50 Hz picture, with
     /// `rows` character rows (R4 + 1) and vertical sync at row R7.

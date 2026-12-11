@@ -248,9 +248,9 @@ impl<B: CpcBoard> CpcCore<B> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    struct TestBoard;
+    pub(crate) struct TestBoard;
     impl CpcBoard for TestBoard {
         const MODEL: CpcModel = CpcModel::Cpc464;
         const MACHINE_ID: &'static str = "test-cpc464";

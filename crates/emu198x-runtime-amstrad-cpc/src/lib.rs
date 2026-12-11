@@ -17,3 +17,16 @@ mod board_baseline_tests;
 
 mod machine;
 pub use machine::AmstradCpc;
+
+#[cfg(test)]
+mod auto_trait_tests {
+    fn assert_auto_traits<T: std::panic::UnwindSafe + std::panic::RefUnwindSafe + Send + Sync>() {}
+
+    /// The CPU bus observer must not cost the public types their auto traits;
+    /// losing them is a semver break for every downstream crate.
+    #[test]
+    fn public_types_keep_their_auto_traits() {
+        assert_auto_traits::<crate::AmstradCpc>();
+        assert_auto_traits::<crate::AmstradCpcRuntime>();
+    }
+}

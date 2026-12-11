@@ -205,7 +205,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-amstrad-cpc"
-version = "0.48.8"
+version = "0.48.9"
 dependencies = [
  "emu198x-amstrad-gate-array",
  "emu198x-gi-ay-3-8912",
@@ -249,21 +249,21 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-amstrad-cpc464"
-version = "0.48.8"
+version = "0.48.9"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
 
 [[package]]
 name = "emu198x-machine-amstrad-cpc6128"
-version = "0.48.8"
+version = "0.48.9"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
 
 [[package]]
 name = "emu198x-machine-amstrad-cpc664"
-version = "0.48.8"
+version = "0.48.9"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
@@ -289,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-amstrad-cpc"
-version = "0.48.8"
+version = "0.48.9"
 dependencies = [
  "emu198x-amstrad-gate-array",
  "emu198x-common-amstrad-cpc",

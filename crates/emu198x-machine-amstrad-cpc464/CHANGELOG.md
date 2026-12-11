@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.9](https://github.com/emu198x/amstrad-cpc/compare/emu198x-machine-amstrad-cpc464-v0.48.8...emu198x-machine-amstrad-cpc464-v0.48.9) - 2026-12-11
+
+### Dependencies
+
+- updated the following local packages: emu198x-common-amstrad-cpc
+
 ### Changed
 
 - First release under the `emu198x-machine-amstrad-cpc464` name. Until now the crate was

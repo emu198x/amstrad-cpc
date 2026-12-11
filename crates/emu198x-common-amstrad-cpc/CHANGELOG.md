@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.9](https://github.com/emu198x/amstrad-cpc/compare/emu198x-common-amstrad-cpc-v0.48.8...emu198x-common-amstrad-cpc-v0.48.9) - 2026-12-11
+
+### Added
+
+- expose opt-in CPU bus observations
+
+### Fixed
+
+- keep the CPC machine types unwind-safe
+
 ### Changed
 
 - First release under the `emu198x-common-amstrad-cpc` name. Until now the crate was

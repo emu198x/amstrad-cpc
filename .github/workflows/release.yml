@@ -32,6 +32,7 @@ jobs:
     with:
       homebrew-tap-repository: emu198x/homebrew-tap
       package-prefix: emu198x-
+      require-release-secrets: true
       gtk-window-version: 0.61.0
       qualify-linux-packages: libasound2-dev libudev-dev pkg-config libgtk-4-dev
     # Named, not `inherit`: GitHub passes inherited secrets only within one

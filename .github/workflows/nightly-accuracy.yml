@@ -97,4 +97,4 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Run cpc-fixtures
-        run: cargo test --release -p emu198x-common-amstrad-cpc -p emu198x-machine-amstrad-cpc464 -p emu198x-machine-amstrad-cpc664 -p emu198x-machine-amstrad-cpc6128 -p emu198x-runtime-amstrad-cpc -- --include-ignored --nocapture
+        run: cargo test --release -p emu198x-common-amstrad-cpc -p emu198x-machine-amstrad-cpc464 -p emu198x-machine-amstrad-cpc664 -p emu198x-machine-amstrad-cpc6128 -p emu198x-runtime-amstrad-cpc -p emu198x-amstrad-cpc -- --include-ignored --nocapture

@@ -1,7 +1,32 @@
 # amstrad-cpc
 
-The Amstrad CPC family as Rust crates: the 464, 664 and 6128 boards, the
-wiring they share, and a headless runtime.
+An Amstrad CPC 464, 664 and 6128 emulator for macOS, Linux and Windows, and
+the Rust crates it is built from: the three boards, the wiring they share, and
+a headless runtime.
+
+## Running the emulator
+
+With [Homebrew](https://brew.sh/), on macOS or Linux:
+
+```sh
+brew install emu198x/tap/emu198x-amstrad-cpc
+```
+
+Or take an archive for macOS, Linux or Windows from the
+[downloads page](https://emu198x.github.io/downloads/).
+
+You supply the CPC's own ROMs. Put them in `~/.emu198x/roms/amstrad-cpc/` as
+`cpc464.rom`, `cpc664.rom` or `cpc6128.rom`, each 32 KB of operating system
+followed by BASIC. The 664 and 6128 also need AMSDOS, as `amsdos.rom`. Then:
+
+```sh
+emu198x-amstrad-cpc --model amstrad-cpc6128 --disk game.dsk
+```
+
+Type `CAT` to list the disc and `RUN"name` to start a program. `--help` lists
+the rest, including tapes, scripts and screenshots.
+
+## The crates
 
 | Crate | What it is | Registry |
 |---|---|---|
@@ -12,8 +37,8 @@ wiring they share, and a headless runtime.
 | [`emu198x-runtime-amstrad-cpc`](https://github.com/emu198x/amstrad-cpc/tree/main/crates/emu198x-runtime-amstrad-cpc) | Family metadata, snapshots and the headless runtime wrapper | [crates.io](https://crates.io/crates/emu198x-runtime-amstrad-cpc) |
 
 Part of [Emu198x](https://emu198x.github.io/), a family of cycle-accurate
-retro-computing emulators. The Emu198x Amstrad CPC binary and the browser
-fleet use these crates.
+retro-computing emulators. The emulator here and Emu198x's browser players use
+these crates.
 
 ## What it models
 
@@ -139,9 +164,12 @@ fails without it.
 ## Releases and licence
 
 Each crate is versioned on its own and bumps only when it changes; see the
-changelog in each crate's directory, for example the
+changelog in each crate's directory, such as
+[the emulator's](https://github.com/emu198x/amstrad-cpc/blob/main/crates/emu198x-amstrad-cpc/CHANGELOG.md)
+or the
 [common crate's](https://github.com/emu198x/amstrad-cpc/blob/main/crates/emu198x-common-amstrad-cpc/CHANGELOG.md).
 Releases go through release-plz: merging its release pull request tags the
-crates and publishes them.
+crates and publishes them. The emulator's tag builds its downloads and its
+Homebrew formula.
 
 Licensed GPL-2.0-or-later.

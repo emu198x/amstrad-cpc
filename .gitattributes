@@ -1,2 +1,5 @@
+# Producer receipts compare checkout lock bytes with the committed Git blob.
+/Cargo.lock text eol=lf
+
 # Synthetic firmware images are generated, never edited by hand.
 /test-data/synthetic-firmware/amstrad-cpc*.rom binary

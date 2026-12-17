@@ -7,5 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.62.0](https://github.com/emu198x/amstrad-cpc/releases/tag/emu198x-amstrad-cpc-v0.62.0) - 2026-12-17
+
+### Changed
+
+- The CPC emulator now has its own releases, so a CPC fix no longer waits for a
+  release of all of Emu198x. It runs the CPC464, CPC664 and CPC6128 as 0.61.1
+  did, and `brew install emu198x/tap/emu198x-amstrad-cpc` still installs it.
+
 Versions up to 0.61 were released with the rest of Emu198x. Their changes are in
 [its changelog](https://github.com/emu198x/emu198x/blob/main/CHANGELOG.md).

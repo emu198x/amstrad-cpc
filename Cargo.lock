@@ -531,7 +531,7 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "emu198x-amstrad-cpc"
-version = "0.62.0"
+version = "0.62.1"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-common-amstrad-cpc",
@@ -561,7 +561,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-amstrad-cpc"
-version = "0.48.9"
+version = "0.48.10"
 dependencies = [
  "emu198x-amstrad-gate-array",
  "emu198x-gi-ay-3-8912",
@@ -605,21 +605,21 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-amstrad-cpc464"
-version = "0.48.9"
+version = "0.48.10"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
 
 [[package]]
 name = "emu198x-machine-amstrad-cpc6128"
-version = "0.48.9"
+version = "0.48.10"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
 
 [[package]]
 name = "emu198x-machine-amstrad-cpc664"
-version = "0.48.9"
+version = "0.48.10"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
@@ -666,7 +666,7 @@ checksum = "4520519a47514c68e72d9115169c32f83561d2ae8f0e65f223e3a8cabbef2220"
 
 [[package]]
 name = "emu198x-runtime-amstrad-cpc"
-version = "0.48.9"
+version = "0.48.10"
 dependencies = [
  "emu198x-amstrad-gate-array",
  "emu198x-common-amstrad-cpc",

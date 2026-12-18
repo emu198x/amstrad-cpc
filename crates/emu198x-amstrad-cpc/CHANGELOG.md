@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.62.1](https://github.com/emu198x/amstrad-cpc/compare/emu198x-amstrad-cpc-v0.62.0...emu198x-amstrad-cpc-v0.62.1) - 2026-12-18
+
+### Added
+
+- build and release the CPC emulator here
+
 ## [0.62.0](https://github.com/emu198x/amstrad-cpc/releases/tag/emu198x-amstrad-cpc-v0.62.0) - 2026-12-17
 
 ### Changed

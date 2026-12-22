@@ -2,6 +2,7 @@
 
 mod debug;
 mod input;
+mod known_firmware;
 mod profiles;
 mod queries;
 mod runtime;

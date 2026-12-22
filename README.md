@@ -17,7 +17,9 @@ Or take an archive for macOS, Linux or Windows from the
 
 You supply the CPC's own ROMs. Put them in `~/.emu198x/roms/amstrad-cpc/` as
 `cpc464.rom`, `cpc664.rom` or `cpc6128.rom`, each 32 KB of operating system
-followed by BASIC. The 664 and 6128 also need AMSDOS, as `amsdos.rom`. Then:
+followed by BASIC. The 664 and 6128 also need AMSDOS, as `amsdos.rom`.
+MAME's `cpc464`, `cpc664` and `cpc6128` sets work too, as zips or loose files
+under any name: known ROMs are recognised by checksum. Then:
 
 ```sh
 emu198x-amstrad-cpc --model amstrad-cpc6128 --disk game.dsk

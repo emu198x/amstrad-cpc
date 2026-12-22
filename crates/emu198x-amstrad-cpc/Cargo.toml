@@ -6,7 +6,7 @@ description = "Amstrad CPC464 runner with shell-backed UI, script and MCP parity
 # release.yml, which builds the downloads and the Homebrew formula. Its
 # versions carry on from the suite's, whose releases it shipped in until
 # 0.61.0, so Homebrew always sees an upgrade.
-version = "0.62.1"
+version = "0.63.0"
 publish = false
 edition.workspace = true
 license.workspace = true
@@ -28,8 +28,8 @@ ui = ["dep:emu198x-ui"]
 [dependencies]
 emu198x-shell = { workspace = true }
 emu198x-ui = { version = "0.48.0", optional = true }
-emu198x-common-amstrad-cpc = { path = "../emu198x-common-amstrad-cpc", version = "0.48.10" }
-emu198x-runtime-amstrad-cpc = { path = "../emu198x-runtime-amstrad-cpc", version = "0.48.10" }
+emu198x-common-amstrad-cpc = { path = "../emu198x-common-amstrad-cpc", version = "0.49.0" }
+emu198x-runtime-amstrad-cpc = { path = "../emu198x-runtime-amstrad-cpc", version = "0.49.0" }
 serde_json = { workspace = true }
 
 # Embeds the application icon in the Windows .exe (no-op elsewhere).

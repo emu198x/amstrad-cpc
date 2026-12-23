@@ -20,7 +20,8 @@ permissions:
 
 env:
   # ACCURACY_CORPORA_REPO is an Actions variable, ACCURACY_CORPORA_TOKEN a
-  # read-only secret; ACCURACY_CORPORA_TAG defaults to v1.
+  # read-only secret. ACCURACY_CORPORA_TAG is amstrad-cpc-v1 on this repository,
+  # the store's release for this family; v1 is the shared one.
   CORPORA_REPO: ${{ vars.ACCURACY_CORPORA_REPO }}
   CORPORA_TAG: ${{ vars.ACCURACY_CORPORA_TAG || 'v1' }}
   # Every job provisions its fixtures, so a skip here means provisioning

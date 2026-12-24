@@ -15,6 +15,10 @@ brew install emu198x/tap/emu198x-amstrad-cpc
 Or take an archive for macOS, Linux or Windows from the
 [downloads page](https://emu198x.github.io/downloads/).
 
+The Mac version is for Apple silicon, and is supported on macOS 15 and later.
+The last version for Intel Macs is
+[0.63.0](https://github.com/emu198x/amstrad-cpc/releases/tag/emu198x-amstrad-cpc-v0.63.0).
+
 You supply the CPC's own ROMs. Put them in `~/.emu198x/roms/amstrad-cpc/` as
 `cpc464.rom`, `cpc664.rom` or `cpc6128.rom`, each 32 KB of operating system
 followed by BASIC. The 664 and 6128 also need AMSDOS, as `amsdos.rom`.

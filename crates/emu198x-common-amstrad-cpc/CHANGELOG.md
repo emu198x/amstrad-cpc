@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.50.0](https://github.com/emu198x/amstrad-cpc/compare/emu198x-common-amstrad-cpc-v0.49.0...emu198x-common-amstrad-cpc-v0.50.0) - 2026-12-24
+
+### Added
+
+- [**breaking**] end support for Intel Macs
+
 ## [0.49.0](https://github.com/emu198x/amstrad-cpc/compare/emu198x-common-amstrad-cpc-v0.48.10...emu198x-common-amstrad-cpc-v0.49.0) - 2026-12-22
 
 ### Added

@@ -39,6 +39,7 @@ jobs:
       # place of cargo-dist's install and download sections.
       downloads-url: https://emu198x.github.io/downloads/
       gtk-window-version: 0.61.0
+      third-party-notices: true
       qualify-linux-packages: libasound2-dev libudev-dev pkg-config libgtk-4-dev
     # Named, not `inherit`: GitHub passes inherited secrets only within one
     # organisation or enterprise, and the shared workflow is in a personal

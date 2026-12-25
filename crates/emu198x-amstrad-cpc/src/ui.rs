@@ -53,7 +53,7 @@ impl UiSystem for CpcSystem {
     type Runtime = AmstradCpcRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Amstrad CPC".to_owned()
+        "Emu198x | Amstrad CPC".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

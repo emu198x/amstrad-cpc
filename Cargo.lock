@@ -531,7 +531,7 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "emu198x-amstrad-cpc"
-version = "0.63.1"
+version = "0.63.2"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-common-amstrad-cpc",

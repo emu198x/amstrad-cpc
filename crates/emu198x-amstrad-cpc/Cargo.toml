@@ -6,7 +6,7 @@ description = "Amstrad CPC464 runner with shell-backed UI, script and MCP parity
 # release.yml, which builds the downloads and the Homebrew formula. Its
 # versions carry on from the suite's, whose releases it shipped in until
 # 0.61.0, so Homebrew always sees an upgrade.
-version = "0.63.1"
+version = "0.63.2"
 publish = false
 edition.workspace = true
 license.workspace = true

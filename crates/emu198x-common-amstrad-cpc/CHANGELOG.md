@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.50.1](https://github.com/emu198x/amstrad-cpc/compare/emu198x-common-amstrad-cpc-v0.50.0...emu198x-common-amstrad-cpc-v0.50.1) - 2026-12-30
+
+### Fixed
+
+- play the AY sound chip at its measured volumes
+
+### Performance
+
+- run the Amstrad CPC with about 74% less processor time
+
 ## [0.50.0](https://github.com/emu198x/amstrad-cpc/compare/emu198x-common-amstrad-cpc-v0.49.0...emu198x-common-amstrad-cpc-v0.50.0) - 2026-12-24
 
 ### Added

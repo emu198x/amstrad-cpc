@@ -15,7 +15,7 @@ readme = "../../README.md"
 emu198x-tape-playback = { version = "0.2.0", features = ["tzx"] }
 emu198x-amstrad-gate-array = "0.1.1"
 emu198x-z80-cadence = "0.1.0"
-emu198x-gi-ay-3-8912 = "0.1.0"
+emu198x-gi-ay-3-8912 = "0.1.6"
 emu198x-intel-8255 = "0.1.0"
 emu198x-motorola-6845 = "0.1.0"
 emu198x-nec-upd765a = "0.1.0"

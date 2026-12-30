@@ -572,6 +572,7 @@ dependencies = [
  "emu198x-test-skip",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80",
+ "postcard",
  "serde",
 ]
 
@@ -626,9 +627,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-motorola-6845"
-version = "0.1.1"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "213ccf1d280904d8840a7d6bda2a0ef5091e7dd87977e4997cadee5f2ee330d0"
+checksum = "d734c7f491e47a0e9ce534dee5cb1d35d8e461c30337b4b19c100f93eaa776bb"
 dependencies = [
  "serde",
 ]
@@ -650,9 +651,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nec-upd765a"
-version = "0.1.5"
+version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e02b17b11b0a352f11c042ea930e21095b7c6de34e520498054232be7e1ea39"
+checksum = "5cab7c48688e59ce5dda376708563f577ac26347b7b99ae576d908cd07cd62f5"
 dependencies = [
  "format198x-amstrad-cpc-dsk",
  "serde",
@@ -756,9 +757,9 @@ checksum = "331015876d429c12d644a99fd9c58b5505619ab7e8d58d1e8dc1037ac0629ec4"
 
 [[package]]
 name = "emu198x-zilog-z80"
-version = "0.9.1"
+version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "476e0409015673dd241bb1f451f281546c743a9db723a8278a5a68f5cdadd565"
+checksum = "615b52d71ae7442472714415f6aba806357509beebff3cb35f9f290e3041b21f"
 dependencies = [
  "serde",
 ]

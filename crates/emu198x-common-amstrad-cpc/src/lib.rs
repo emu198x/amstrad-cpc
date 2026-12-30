@@ -698,7 +698,10 @@ impl AmstradCpc {
 
     /// Advance the machine by an exact number of CPU T-states.
     pub fn advance_tstates(&mut self, tstates: u32) {
-        Z80Machine::advance_tstates(self, u64::from(tstates));
+        let end = self.cpu_tstates + u64::from(tstates);
+        while self.cpu_tstates < end {
+            self.run_ahead(end - self.cpu_tstates);
+        }
     }
 
     /// The Gate Array, for inspecting video mode, palette and interrupt state.
@@ -968,13 +971,14 @@ impl AmstradCpc {
         }
         self.native_frame_ready = false;
         while !self.native_frame_ready {
-            if self.cpu_tstates - self.monitor.last_retrace >= MONITOR_FREE_RUN {
+            let scanned = self.cpu_tstates - self.monitor.last_retrace;
+            if scanned >= MONITOR_FREE_RUN {
                 self.monitor.last_retrace = self.cpu_tstates;
                 self.monitor.relocking = false;
                 self.native_frame_ready = true;
                 break;
             }
-            self.tick_tstate();
+            self.run_ahead(MONITOR_FREE_RUN - scanned);
         }
         self.frame_count += 1;
         (self.cpu_tstates - start, true)
@@ -1006,7 +1010,7 @@ impl AmstradCpc {
     pub fn run_frame(&mut self) -> u64 {
         let start = self.cpu_tstates;
         while self.cpu_tstates - start < TSTATES_PER_FRAME {
-            self.tick_tstate();
+            self.run_ahead(start + TSTATES_PER_FRAME - self.cpu_tstates);
         }
         self.frame_count += 1;
         self.cpu_tstates - start
@@ -1019,6 +1023,247 @@ impl AmstradCpc {
     /// hand-rolled loop always had them.
     fn tick_tstate(&mut self) {
         Z80Machine::advance_tstates(self, 1);
+    }
+
+    /// Advance by up to `limit` T-states, letting the Z80 go first and the
+    /// other chips catch up. The result is the same as [`Self::tick_tstate`]
+    /// that many times.
+    ///
+    /// Only two things reach the Z80 from outside while it runs: `/WAIT`,
+    /// which follows the character clock alone, and the Gate Array's
+    /// interrupt, which a stretch never outlasts. Everything else comes
+    /// through a port, and the chips are brought up to date before one is
+    /// used. They are also brought up to date before a write to the memory
+    /// the screen is being drawn from.
+    fn run_ahead(&mut self, limit: u64) {
+        /// The Z80 can be held for three T-states, in half-cycles. A stretch
+        /// leaves room for that, so it never ends inside a wait.
+        const LONGEST_WAIT: u64 = 6;
+        /// Below this many T-states, stepping is quicker.
+        const WORTHWHILE: u64 = 8;
+        // The strobes tell when a machine cycle has a wait still to come.
+        let between_cycles = !self.cpu.mreq && !self.cpu.iorq && self.cadence_hc.is_multiple_of(2);
+        let quiet = if between_cycles && self.cpu_bus_observer.is_none() {
+            limit.min(self.tstates_to_video_event())
+        } else {
+            0
+        };
+        if quiet < WORTHWHILE {
+            self.tick_tstate();
+            return;
+        }
+
+        self.feed_interrupt_pins();
+        self.cpu.wait = false;
+        let phase = u64::from(self.crtc_phase);
+        let screen = self.screen_pages();
+        let end = 2 * quiet - LONGEST_WAIT;
+        // Half-cycles the Z80 has run, and character clocks drawn.
+        let (mut ran, mut drawn) = (0, 0);
+        while ran < end {
+            let left = u32::try_from(end - ran).unwrap_or(u32::MAX);
+            let (half_cycles, request) = self.cpu.run_to_bus(left);
+            ran += u64::from(half_cycles);
+            match request {
+                Some(BusOp::MemRead) => {
+                    self.cpu.data_in = self.mem_read(self.cpu.addr);
+                    // The coming T-state is `T2`, where `/WAIT` is sampled.
+                    ran += Self::wait_half_cycles(phase + ran / 2);
+                }
+                Some(BusOp::MemWrite) => {
+                    let offset = self.ram_offset(self.cpu.addr);
+                    // The T-state that ran last is `T2`, and it isn't over.
+                    let t2 = ran / 2 - 1;
+                    if screen & (1 << (offset >> 14)) != 0 {
+                        let clocks = (phase + t2) / u64::from(TSTATES_PER_CRTC_TICK);
+                        self.run_video(clocks - drawn);
+                        drawn = clocks;
+                    }
+                    self.ram[offset] = self.cpu.data;
+                    ran += Self::wait_half_cycles(phase + t2);
+                }
+                Some(_) => {
+                    let tstate = (ran - 1) / 2;
+                    self.catch_up(tstate, drawn);
+                    self.handle_bus(request);
+                    // The rest of this T-state, as the cadence has it.
+                    if !ran.is_multiple_of(2) {
+                        self.feed_interrupt_pins();
+                        self.cpu.tick();
+                        let request = self.cpu.bus_request();
+                        self.handle_bus(request);
+                    }
+                    self.cpu.wait = emu198x_amstrad_gate_array::wait_asserted(self.crtc_phase);
+                    self.tick_chips();
+                    self.cadence_hc += 2 * (tstate + 1);
+                    return;
+                }
+                None => {}
+            }
+        }
+        let tstates = ran / 2;
+        self.catch_up(tstates, drawn);
+        self.cadence_hc += ran;
+        let last = (phase + tstates - 1) % u64::from(TSTATES_PER_CRTC_TICK);
+        self.cpu.wait = emu198x_amstrad_gate_array::wait_asserted(last as u32);
+    }
+
+    /// How long the Gate Array holds the Z80 at a `T2` that comes `tstate`
+    /// T-states after the start of a character clock, in half-cycles.
+    fn wait_half_cycles(tstate: u64) -> u64 {
+        let clock = u64::from(TSTATES_PER_CRTC_TICK);
+        let free = u64::from(emu198x_amstrad_gate_array::WAIT_FREE_TSTATE);
+        2 * ((free + clock - tstate % clock) % clock)
+    }
+
+    /// T-states up to and including the first character clock that could raise
+    /// an interrupt, move VSYNC or start a new row of characters. It may stop
+    /// sooner.
+    fn tstates_to_video_event(&self) -> u64 {
+        let mut clocks = u64::from(self.crtc.ticks_without_vertical_change()) + 1;
+        if !self.gate_array.interrupt() {
+            clocks = clocks.min(self.clocks_to_interrupt());
+        }
+        clocks * u64::from(TSTATES_PER_CRTC_TICK) - u64::from(self.crtc_phase)
+    }
+
+    /// The fewest character clocks after which the Gate Array could raise
+    /// `/INT`, which it does as an HSYNC ends.
+    fn clocks_to_interrupt(&self) -> u64 {
+        let counted = self.gate_array.interrupt_counter();
+        // The counter is checked early as the second HSYNC after a VSYNC
+        // ends, which is over by the third line.
+        let resynchronising = self.beam_y < 3 && counted >= 30;
+        let mut ends = if resynchronising {
+            1
+        } else {
+            u64::from(52_u8.saturating_sub(counted).max(1))
+        };
+        if self.crtc.hsync {
+            // This one could end at any clock.
+            ends -= 1;
+            if ends == 0 {
+                return 1;
+            }
+        }
+        let regs = self.crtc.regs();
+        let (last, start) = (u64::from(regs[0]), u64::from(regs[2]));
+        let width = u64::from(regs[3] & 0x0F);
+        let column = u64::from(self.crtc.horizontal_counter());
+        let to_start = if column <= start {
+            start - column
+        } else {
+            last.saturating_sub(column) + 1 + start
+        };
+        to_start + 1 + width + (ends - 1) * (last + 1)
+    }
+
+    /// The 16 KB pages of the base 64 KB that the rest of this row of
+    /// characters could be drawn from, a bit each.
+    fn screen_pages(&self) -> u32 {
+        if self.crtc.in_vertical_retrace() {
+            return 0;
+        }
+        // A row is at most 255 characters, and every line of it starts at
+        // the same address.
+        let next = self.crtc.next_memory_address();
+        let page = |address: u16| 1 << ((address >> 12) & 0x03);
+        page(next.wrapping_sub(256)) | page(next) | page(next.wrapping_add(256))
+    }
+
+    /// Bring every chip to the end of `tstates` T-states, of whose character
+    /// clocks the first `drawn` are done. None of the clocks moves VSYNC: the
+    /// one that could is the last of a stretch, which is always stepped,
+    /// because a stretch stops short by [`Self::run_ahead`]'s longest wait.
+    fn catch_up(&mut self, tstates: u64, drawn: u64) {
+        let clock = u64::from(TSTATES_PER_CRTC_TICK);
+        let elapsed = u64::from(self.crtc_phase) + tstates;
+        let clocks = elapsed / clock;
+        self.run_video(clocks - drawn);
+        self.crtc_phase = (elapsed % clock) as u32;
+        self.cpu_tstates += tstates;
+        self.psg.run(clocks as u32);
+        if self.model.has_disc() {
+            let mut left = tstates as u32;
+            while left > 0 {
+                self.update_fdc_inputs();
+                let ticks = self.fdc.quiet_ticks().clamp(1, left);
+                self.fdc.run(ticks);
+                left -= ticks;
+            }
+        }
+        if self.tape_motor {
+            self.tape.advance_tstates(tstates as u32);
+        }
+    }
+
+    /// Advance the CRTC, the Gate Array and the picture by `clocks` character
+    /// clocks, as that many calls to [`Self::tick_video`] would.
+    fn run_video(&mut self, mut clocks: u64) {
+        while clocks > 0 {
+            let steady = u64::from(self.crtc.steady_ticks()).min(clocks);
+            if steady < 2 {
+                self.tick_video();
+                clocks -= 1;
+                continue;
+            }
+            // The syncs hold still, so there is only the picture to draw.
+            let first = self.crtc.next_memory_address();
+            self.crtc.run(steady as u32);
+            self.draw_characters(first, steady as u16);
+            clocks -= steady;
+        }
+    }
+
+    /// Draw `count` characters from `first` on, as that many calls to
+    /// [`Self::draw_char`] would. The display is on for all or none of them.
+    fn draw_characters(&mut self, first: u16, count: u16) {
+        const DOTS: i32 = DOTS_PER_CHAR as i32;
+        let left = self.beam_x - H_VISIBLE_START;
+        self.beam_x += i32::from(count) * DOTS;
+        let y = self.beam_y - V_VISIBLE_START;
+        if y < 0 || y >= FB_HEIGHT as i32 {
+            return;
+        }
+        let row = y as usize * FB_WIDTH as usize;
+        let line = &mut self.framebuffer[row..row + FB_WIDTH as usize];
+        if !self.crtc.display_enable {
+            let edge = |x: i32| x.clamp(0, FB_WIDTH as i32) as usize;
+            let right = left + i32::from(count) * DOTS;
+            line[edge(left)..edge(right)].fill(self.gate_array.border_rgb());
+            return;
+        }
+        let raster = self.crtc.raster_address();
+        for (character, x) in (0..count).zip((left..).step_by(DOTS_PER_CHAR)) {
+            // The window's edges fall between characters.
+            if let Some(dots) = usize::try_from(x)
+                .ok()
+                .and_then(|x| line.get_mut(x..x + DOTS_PER_CHAR))
+            {
+                let address = first.wrapping_add(character) & 0x3FFF;
+                dots.copy_from_slice(&Self::character_dots(
+                    &self.gate_array,
+                    &self.ram,
+                    address,
+                    raster,
+                ));
+            }
+        }
+    }
+
+    /// One character clock of the CRTC, the Gate Array and the picture.
+    fn tick_video(&mut self) {
+        let vsync_before = self.crtc.vsync;
+        self.crtc.tick();
+        if self.crtc.vsync && !vsync_before {
+            self.vertical_sync();
+        }
+        self.track_beam();
+        self.draw_char();
+        // The Gate Array counts the CRTC's syncs; this is the whole of the
+        // CPC's interrupt source.
+        self.gate_array.set_hsync(self.crtc.hsync);
+        self.gate_array.set_vsync(self.crtc.vsync);
     }
 
     /// Move the beam in response to the CRTC's sync pulses.
@@ -1050,33 +1295,42 @@ impl AmstradCpc {
     /// which is the whole of how the CPC's border works — there is no separate
     /// border register beyond its pen.
     fn draw_char(&mut self) {
-        let mut dots = [self.gate_array.border_rgb(); DOTS_PER_CHAR];
-        if self.crtc.display_enable {
-            let base = Self::screen_address(self.crtc.memory_address(), self.crtc.raster_address());
-            let mut pixels = [0u32; 8];
-            for half in 0..2 {
-                // Video fetches come off RAM directly: the Gate Array is not
-                // behind the CPU's memory map, so a paged-in ROM is invisible
-                // to it. MAME reads `m_ram->pointer()[address]` for the same
-                // reason.
-                let byte = self.ram[base.wrapping_add(half) as usize];
-                let count = self.gate_array.decode_byte_rgb(byte, &mut pixels);
-                if count == 0 {
-                    continue;
-                }
-                let dots_per_pixel = DOTS_PER_CHAR / 2 / count;
-                let origin = half as usize * (DOTS_PER_CHAR / 2);
-                for (i, &colour) in pixels.iter().take(count).enumerate() {
-                    let start = origin + i * dots_per_pixel;
-                    dots[start..start + dots_per_pixel].fill(colour);
-                }
-            }
-        }
+        let dots = if self.crtc.display_enable {
+            let (address, raster) = (self.crtc.memory_address(), self.crtc.raster_address());
+            Self::character_dots(&self.gate_array, &self.ram, address, raster)
+        } else {
+            [self.gate_array.border_rgb(); DOTS_PER_CHAR]
+        };
         self.blit(&dots);
         // Unconditionally, and not inside `blit`: the beam keeps sweeping
         // across lines that fall outside the visible window, and stalling it
         // there would shear every line that does land inside one.
         self.beam_x += DOTS_PER_CHAR as i32;
+    }
+
+    /// The sixteen dots of the character at a CRTC address.
+    fn character_dots(
+        gate_array: &GateArray,
+        ram: &[u8],
+        address: u16,
+        raster: u8,
+    ) -> [u32; DOTS_PER_CHAR] {
+        let base = Self::screen_address(address, raster);
+        let mut dots = [0; DOTS_PER_CHAR];
+        let mut pixels = [0; 8];
+        for (half, dots) in (0..).zip(dots.as_chunks_mut::<{ DOTS_PER_CHAR / 2 }>().0) {
+            // Video fetches come off RAM directly: the Gate Array is not
+            // behind the CPU's memory map, so a paged-in ROM is invisible
+            // to it. MAME reads `m_ram->pointer()[address]` for the same
+            // reason.
+            let byte = ram[base.wrapping_add(half) as usize];
+            let count = gate_array.decode_byte_rgb(byte, &mut pixels);
+            let width = dots.len() / count;
+            for (dots, &colour) in dots.chunks_exact_mut(width).zip(&pixels) {
+                dots.fill(colour);
+            }
+        }
+        dots
     }
 
     /// Where the Gate Array fetches a character's two bytes from.
@@ -1107,8 +1361,8 @@ impl AmstradCpc {
         }
     }
 
-    fn handle_bus(&mut self) {
-        match self.cpu.bus_request() {
+    fn handle_bus(&mut self, request: Option<BusOp>) {
+        match request {
             Some(BusOp::MemRead) => {
                 self.cpu.data_in = self.mem_read(self.cpu.addr);
             }
@@ -1376,7 +1630,8 @@ impl Z80Machine for AmstradCpc {
 
     fn tick_cpu_and_bus(&mut self) {
         self.cpu.tick();
-        self.handle_bus();
+        let request = self.cpu.bus_request();
+        self.handle_bus(request);
         if let Some(observe) = &mut self.cpu_bus_observer {
             (observe.0)(self.cadence_hc, &self.cpu);
         }
@@ -1386,17 +1641,7 @@ impl Z80Machine for AmstradCpc {
         self.crtc_phase += 1;
         if self.crtc_phase >= TSTATES_PER_CRTC_TICK {
             self.crtc_phase = 0;
-            let vsync_before = self.crtc.vsync;
-            self.crtc.tick();
-            if self.crtc.vsync && !vsync_before {
-                self.vertical_sync();
-            }
-            self.track_beam();
-            self.draw_char();
-            // The Gate Array counts the CRTC's syncs; this is the whole of the
-            // CPC's interrupt source.
-            self.gate_array.set_hsync(self.crtc.hsync);
-            self.gate_array.set_vsync(self.crtc.vsync);
+            self.tick_video();
             self.psg.tick();
         }
 
@@ -1429,6 +1674,385 @@ impl emu198x_zilog_z80::Z80Stepper for AmstradCpc {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Letting the Z80 run ahead must never show. Each random program is raced
+    /// against the same machine stepped one T-state at a time.
+    fn race(model: CpcModel) {
+        let (mut frames, mut interrupts, mut heard, mut moved) = (0, 0, 0, 0);
+        for seed in 1..=8_u64 {
+            let mut state = 0x5EED_3713 * seed;
+            let mut rng = move |n: u64| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state >> 20) % n
+            };
+            let firmware = random_firmware(&mut rng, model);
+            let make = || {
+                let mut cpc = AmstradCpc::with_model(&firmware, model).expect("32 KB");
+                if model.has_disc() {
+                    cpc.fdc.insert_disk(0, random_disk());
+                } else {
+                    let pulses = (0..50_000).map(|i| TapeSpan::Pulse(300 + i % 900));
+                    cpc.tape.load_stream(pulses.collect());
+                }
+                cpc
+            };
+            let (mut ahead, mut stepped) = (make(), make());
+            // No interrupt or VSYNC may come before the estimate, unless a
+            // port was used since.
+            let mut earliest = 0;
+            for turn in 0..300 {
+                let limit = [1 + rng(12), 1 + rng(300), 1 + rng(9_000)][rng(3) as usize];
+                let target = ahead.cpu_tstates + limit;
+                while ahead.cpu_tstates < target && !ahead.native_frame_ready {
+                    ahead.run_ahead(target - ahead.cpu_tstates);
+                }
+                while stepped.cpu_tstates < target && !stepped.native_frame_ready {
+                    let waiting = !stepped.gate_array.interrupt();
+                    if waiting && stepped.crtc_phase == 0 {
+                        let event = stepped.cpu_tstates + stepped.tstates_to_video_event();
+                        earliest = earliest.max(event);
+                    }
+                    let vsync = stepped.crtc.vsync;
+                    stepped.tick_tstate();
+                    if stepped.cpu.iorq {
+                        earliest = 0;
+                    }
+                    if stepped.crtc.vsync != vsync {
+                        assert!(stepped.cpu_tstates >= earliest, "seed {seed}: early");
+                        earliest = 0;
+                    }
+                    if waiting && stepped.gate_array.interrupt() {
+                        interrupts += 1;
+                        assert!(stepped.cpu_tstates >= earliest, "seed {seed}: early");
+                    }
+                }
+                assert_eq!(
+                    (ahead.cpu_tstates, ahead.native_frame_ready),
+                    (stepped.cpu_tstates, stepped.native_frame_ready),
+                    "seed {seed}, turn {turn}: where it stopped"
+                );
+                assert_eq!(ahead.monitor, stepped.monitor, "seed {seed}, turn {turn}");
+                assert_eq!(ahead.cadence_hc, stepped.cadence_hc);
+                assert!(
+                    ahead.framebuffer == stepped.framebuffer,
+                    "seed {seed}, turn {turn}: picture"
+                );
+                assert!(ahead.ram == stepped.ram, "seed {seed}, turn {turn}: memory");
+                assert!(
+                    saved(&mut ahead) == saved(&mut stepped),
+                    "seed {seed}, turn {turn}: saved state"
+                );
+                // Bytes on their way to or from a disc.
+                moved += usize::from(stepped.fdc.read_status() & 0x20 != 0);
+                if ahead.native_frame_ready || rng(20) == 0 {
+                    frames += u32::from(ahead.native_frame_ready);
+                    (ahead.native_frame_ready, stepped.native_frame_ready) = (false, false);
+                    let sound = ahead.take_audio_buffer();
+                    assert_eq!(sound, stepped.take_audio_buffer(), "seed {seed}: sound");
+                    heard += sound.iter().filter(|&&sample| sample != 0.0).count();
+                }
+            }
+            moved += stepped.tape.span_index();
+            assert!(stepped.cpu.regs.pc < 0x4000, "seed {seed} left its program");
+        }
+        assert!(
+            frames > 20 && interrupts > 100 && heard > 5_000 && moved > 100,
+            "too little: {frames} frames, {interrupts} interrupts, {heard} samples, {moved} moved"
+        );
+    }
+
+    #[test]
+    fn running_ahead_matches_stepping_every_chip() {
+        race(CpcModel::Cpc464);
+    }
+
+    #[test]
+    fn running_ahead_matches_stepping_every_chip_with_a_disc() {
+        race(CpcModel::Cpc6128);
+    }
+
+    /// A write has to reach the screen before, during or after the beam does,
+    /// just as it would stepped, and also where a row runs from one 16 KB page
+    /// into the next. This fills both sides of such a row over and over.
+    #[test]
+    fn running_ahead_draws_writes_where_the_beam_is() {
+        let mut firmware = vec![0; 0x8000];
+        // LD HL,0 : LD DE,$1111 : LD BC,$7F00
+        let mut code = vec![0xF3, 0x21, 0, 0, 0x11, 0x11, 0x11, 0x01, 0, 0x7F];
+        // Raster 5 of the row that crosses from page 1 to page 2.
+        let start = code.len();
+        for end in [0x7000_u16, 0xA828] {
+            let [low, high] = end.to_le_bytes();
+            code.extend([0x31, low, high]); // LD SP,end
+            code.extend([0xE5; 20]); // PUSH HL
+            code.extend([0x19, 0xED, 0x49]); // ADD HL,DE : OUT (C),C
+        }
+        code.extend([0x18, (start as i32 - code.len() as i32 - 2) as u8]); // JR
+        firmware[..code.len()].copy_from_slice(&code);
+        let make = || {
+            let mut cpc = AmstradCpc::new(&firmware).expect("32 KB");
+            let start = [(12, 0x1F), (13, 0xEC)];
+            for (register, value) in (0..).zip(SCREEN).chain(start) {
+                cpc.crtc.write_address(register);
+                cpc.crtc.write_data(value);
+            }
+            for (pen, colour) in [(0, 0x54), (1, 0x4B), (2, 0x4C), (3, 0x52)] {
+                cpc.gate_array.write(pen);
+                cpc.gate_array.write(colour);
+            }
+            cpc
+        };
+        let (mut ahead, mut stepped) = (make(), make());
+        let mut pictures = std::collections::BTreeSet::new();
+        for frame in 0..150 {
+            ahead.run_native_frame();
+            while stepped.cpu_tstates < ahead.cpu_tstates {
+                stepped.tick_tstate();
+            }
+            assert!(
+                ahead.framebuffer == stepped.framebuffer,
+                "frame {frame}: picture"
+            );
+            assert!(ahead.ram == stepped.ram, "frame {frame}: memory");
+            pictures.insert(ahead.framebuffer.clone());
+        }
+        assert!(pictures.len() > 40, "only {} pictures", pictures.len());
+    }
+
+    /// Every place the Z80 stops for the other chips has to look the same from
+    /// outside, not just where a frame ends. The program resets the interrupt
+    /// counter while an interrupt waits, and the drive steps to and from
+    /// track zero.
+    #[test]
+    fn running_ahead_stops_with_every_chip_in_step() {
+        let mut firmware = vec![0; 0x8000];
+        let code = [
+            0xF3, // DI
+            0x11, 0x00, 0x03, 0x1B, 0x7A, 0xB3, 0x20, 0xFB, // Count DE down from $0300
+            0x01, 0x92, 0x7F, 0xED, 0x49, // LD BC,$7F92 : OUT (C),C
+            0x18, 0xF1, // JR to LD DE
+        ];
+        firmware[..code.len()].copy_from_slice(&code);
+        let make = || {
+            let mut cpc = AmstradCpc::with_model(&firmware, CpcModel::Cpc6128).expect("32 KB");
+            cpc.fdc.insert_disk(0, random_disk());
+            for (register, value) in (0..).zip(SCREEN) {
+                cpc.crtc.write_address(register);
+                cpc.crtc.write_data(value);
+            }
+            cpc.out(0xFA7E, 1);
+            for byte in [0x03, 0xF0, 0x02] {
+                cpc.out(0xFB7F, byte); // Step as fast as it goes
+            }
+            cpc
+        };
+        let (mut ahead, mut stepped) = (make(), make());
+        let (mut waited, mut stepping) = (0, 0);
+        for stop in 0..6_000 {
+            if stop % 200 == 0 {
+                // Sense the last one, then seek or recalibrate.
+                let command: &[u8] = [&[0x08, 0x0F, 0, 2][..], &[0x08, 0x07, 0]][stop / 200 % 2];
+                for (index, &byte) in command.iter().enumerate() {
+                    ahead.out(0xFB7F, byte);
+                    stepped.out(0xFB7F, byte);
+                    if index == 0 {
+                        for _ in 0..2 {
+                            assert_eq!(ahead.fdc.read_data(), stepped.fdc.read_data());
+                        }
+                    }
+                }
+            }
+            ahead.run_ahead(u64::MAX);
+            while stepped.cpu_tstates < ahead.cpu_tstates {
+                stepped.tick_tstate();
+            }
+            waited += u32::from(stepped.cpu.irq);
+            stepping += u32::from(!stepped.fdc.head_at_track_zero(0));
+            assert!(
+                saved(&mut ahead) == saved(&mut stepped),
+                "stop {stop}: saved state"
+            );
+        }
+        assert!(
+            waited > 50 && stepping > 500,
+            "too little: {waited} {stepping}"
+        );
+    }
+
+    /// Whatever the interrupt counter holds as VSYNC begins, no interrupt may
+    /// come sooner than a stretch allows for.
+    #[test]
+    fn no_interrupt_comes_before_the_estimate() {
+        for lines in 0..60 {
+            let mut machine = programmed(39, 30);
+            while machine.beam_y != 230 {
+                machine.tick_tstate();
+            }
+            while machine.beam_y != 235 + lines {
+                machine.tick_tstate();
+            }
+            machine.gate_array.write(0x90); // Reset the counter
+            let (mut earliest, mut interrupts) = (0_u64, 0);
+            for _ in 0..120 * 64 * 4 {
+                let waiting = !machine.gate_array.interrupt();
+                if waiting && machine.crtc_phase == 0 {
+                    let event = machine.cpu_tstates + machine.tstates_to_video_event();
+                    earliest = earliest.max(event);
+                }
+                machine.tick_tstate();
+                if waiting && machine.gate_array.interrupt() {
+                    interrupts += 1;
+                    assert!(machine.cpu_tstates >= earliest, "{lines} lines: early");
+                    machine.gate_array.acknowledge_interrupt();
+                    earliest = 0;
+                }
+            }
+            assert!(interrupts > 0, "{lines} lines: no interrupt");
+        }
+    }
+
+    /// The machine's saved state but for the two big arrays, which are
+    /// quicker to compare as they are.
+    fn saved(cpc: &mut AmstradCpc) -> Vec<u8> {
+        let ram = std::mem::take(&mut cpc.ram);
+        let framebuffer = std::mem::take(&mut cpc.framebuffer);
+        let state = postcard::to_allocvec(cpc).expect("saves");
+        (cpc.ram, cpc.framebuffer) = (ram, framebuffer);
+        state
+    }
+
+    fn random_disk() -> emu198x_nec_upd765a::DiskImage {
+        use emu198x_nec_upd765a::{DiskImage, DiskSector, DiskTrack};
+        let track = |c| DiskTrack {
+            sectors: (1..=9)
+                .map(|id| DiskSector {
+                    c,
+                    h: 0,
+                    id,
+                    n: 1,
+                    st1: 0,
+                    st2: 0,
+                    data: vec![id * 17; 256],
+                })
+                .collect(),
+        };
+        DiskImage {
+            sides: 1,
+            tracks_per_side: 4,
+            tracks: vec![(0..4).map(track).collect()],
+        }
+    }
+
+    /// CRTC registers 0 to 9 for the firmware's screen.
+    const SCREEN: [u8; 10] = [63, 40, 46, 0x8E, 38, 0, 25, 30, 0, 7];
+
+    /// Random use of the CRTC, Gate Array, AY, tape or disc and memory, much
+    /// of it the screen's, under interrupts whose handler reads port B.
+    fn random_firmware(rng: &mut impl FnMut(u64) -> u64, model: CpcModel) -> Vec<u8> {
+        /// LD BC,port : LD A,value : OUT (C),A
+        fn out(code: &mut Vec<u8>, port: u16, value: u8) {
+            let [low, high] = port.to_le_bytes();
+            code.extend([0x01, low, high, 0x3E, value, 0xED, 0x79]);
+        }
+        fn crtc(code: &mut Vec<u8>, register: u8, value: u8) {
+            out(code, 0xBC00, register);
+            out(code, 0xBD00, value);
+        }
+        let mut firmware = vec![0; 0x8000];
+        firmware[..3].copy_from_slice(&[0xC3, 0x00, 0x01]); // JP $0100
+        // PUSH AF : PUSH BC : LD B,$F5 : IN A,(C) : LD ($C123),A
+        // POP BC : POP AF : EI : RET
+        firmware[0x38..0x44].copy_from_slice(&[
+            0xF5, 0xC5, 0x06, 0xF5, 0xED, 0x78, 0x32, 0x23, 0xC1, 0xC1, 0xF1, 0xFB,
+        ]);
+        firmware[0x44] = 0xC9;
+        let mut code = vec![0x31, 0x00, 0xBF, 0xED, 0x56]; // LD SP,$BF00 : IM 1
+        out(&mut code, 0xF700, 0x82); // PPI: A and C out, B in
+        for (register, value) in (0..).zip(SCREEN) {
+            crtc(&mut code, register, value);
+        }
+        out(&mut code, 0xFA7E, 1); // Drive motor on
+        code.push(0xFB); // EI
+        let start = 0x100 + code.len() as u16;
+        while code.len() < 0x3A00 {
+            match rng(24) {
+                0 => crtc(&mut code, 12 + rng(2) as u8, rng(64) as u8),
+                1 if rng(3) == 0 => {
+                    let register = rng(10) as u8;
+                    crtc(&mut code, register, rng(70) as u8);
+                    // LD B,n : DJNZ, then put it back.
+                    code.extend([0x06, rng(256) as u8, 0x10, 0xFE]);
+                    crtc(&mut code, register, SCREEN[register as usize]);
+                }
+                2 | 3 => {
+                    out(&mut code, 0x7F00, rng(17) as u8);
+                    out(&mut code, 0x7F00, 0x40 | rng(32) as u8);
+                }
+                // Mode, upper ROM and interrupt counter; the lower ROM stays.
+                4 => out(&mut code, 0x7F00, 0x80 | rng(32) as u8 & 0x1B),
+                5 => out(&mut code, 0x7F00, 0xC0 | rng(8) as u8),
+                6 | 7 => {
+                    out(&mut code, 0xF400, rng(16) as u8); // An AY register
+                    out(&mut code, 0xF600, 0xD0);
+                    out(&mut code, 0xF600, 0x10);
+                    out(&mut code, 0xF400, rng(256) as u8);
+                    out(&mut code, 0xF600, 0x90);
+                    out(&mut code, 0xF600, (rng(8) != 0) as u8 * 0x10); // Motor
+                }
+                8..=10 if model.has_disc() => {
+                    let command: &[u8] = match rng(6) {
+                        0 => &[0x03, 0xF0, 0x02],
+                        1 => &[0x0F, 0, 2],
+                        2 => &[0x07, 0],
+                        3 => &[0x46, 0, 0, 0, 1, 1, 9, 10, 255],
+                        4 => &[0x4A, 0],
+                        _ => &[0x08],
+                    };
+                    for &byte in command {
+                        out(&mut code, 0xFB7F, byte);
+                    }
+                    // Take what it has to say, for a while: LD DE,n, then
+                    // LD BC,$FB7E : IN A,(C) : CP $C0 : JR C,+3 : INC C
+                    // IN A,(C) : DEC DE : LD A,D : OR E : JR NZ to LD BC
+                    code.extend([0x11, rng(256) as u8, 1 + rng(4) as u8]);
+                    code.extend([0x01, 0x7E, 0xFB, 0xED, 0x78, 0xFE, 0xC0, 0x38, 0x03]);
+                    code.extend([0x0C, 0xED, 0x78, 0x1B, 0x7A, 0xB3, 0x20, 0xEF]);
+                }
+                11 | 12 => {
+                    // LD HL : LD DE,screen : LD BC : LDIR
+                    code.extend([0x21, rng(256) as u8, rng(256) as u8]);
+                    code.extend([
+                        0x11,
+                        rng(256) as u8,
+                        [0xC0, 0x40, 0x80, 0x00][rng(4) as usize],
+                    ]);
+                    code.extend([0x01, 1 + rng(200) as u8, 0x00, 0xED, 0xB0]);
+                }
+                13 => {
+                    // LD HL,nn : INC (HL) : PUSH HL : EX (SP),HL : POP HL
+                    code.extend([0x21, rng(256) as u8, 0x40 | rng(192) as u8]);
+                    code.extend([0x34, 0xE5, 0xE3, 0xE1]);
+                }
+                14 => {
+                    // LD IX,nn : LD (IX+d),n : RLC (IX+d) : LD ($C0nn),HL
+                    code.extend([0xDD, 0x21, rng(256) as u8, 0xC0]);
+                    code.extend([0xDD, 0x36, 5, rng(256) as u8]);
+                    code.extend([0xDD, 0xCB, 9, 0x06, 0x22, rng(256) as u8, 0xC0]);
+                }
+                15 => code.extend([0x01, 0, 0xF5, 0xED, 0x78, 0x32, 0x40, 0xC0]), // Port B
+                16 if rng(3) == 0 => code.extend([0xFB, 0x76]),                   // EI : HALT
+                17 => code.push([0xFB, 0xF3][usize::from(rng(4) == 0)]),          // EI, or DI
+                18 => code.extend([0xED, 0x44, 0xED, 0x57, 0x09, 0xED, 0x4A]),    // NEG…
+                _ => code.extend([0x06, 1 + rng(255) as u8, 0x10, 0xFE]),         // DJNZ
+            }
+        }
+        let [low, high] = start.to_le_bytes();
+        code.extend([0xC3, low, high]);
+        firmware[0x100..0x100 + code.len()].copy_from_slice(&code);
+        firmware
+    }
 
     fn assert_auto_traits<T: std::panic::UnwindSafe + std::panic::RefUnwindSafe + Send + Sync>() {}
 

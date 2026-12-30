@@ -577,18 +577,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-gi-ay-3-8910"
-version = "0.6.3"
+version = "0.6.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4021ee6f30589f680d62437f20d5b8e35d18f5739a68575c9236117534c56e89"
+checksum = "791ce73081c15025171b5e25ee59f8c91b9669a5daef463a7cabd470316efe49"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-gi-ay-3-8912"
-version = "0.1.2"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d110baac92d43b7c5c15f777caf10067a45d7ccb607bc5dabf99418fa81b111"
+checksum = "fbbc199e3a77ab3b94f4c03981824bb47de04eb24b307b4965ca6cc92c2c7fa2"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "serde",
@@ -650,9 +650,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nec-upd765a"
-version = "0.1.5"
+version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e02b17b11b0a352f11c042ea930e21095b7c6de34e520498054232be7e1ea39"
+checksum = "bd351d4ccbce6825c8cad9dddccc81aec35dad4ec1c60fc9d44f0254ffadf8d1"
 dependencies = [
  "format198x-amstrad-cpc-dsk",
  "serde",
@@ -684,9 +684,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-shell"
-version = "0.45.0"
+version = "0.45.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6f838c0895597b474e4da20e6d533036b6dbcca9c7b582e7740f2f4795a86a8b"
+checksum = "533478f5f852c9910923ea36af49b665db3699f8e3f7be62ff4fe585397b75e8"
 dependencies = [
  "cpal",
  "debug198x",
@@ -702,9 +702,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-tape-playback"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62ba9c887ce50b4a7e31127e0ca6efa9e45a4bbd6f3227d92ef22835f62ae94d"
+checksum = "75d3be36184a61c6c84024ccb0069c8ee2287e336680c89165b9318b27bbcea0"
 dependencies = [
  "format198x-tzx",
  "serde",
@@ -756,9 +756,9 @@ checksum = "331015876d429c12d644a99fd9c58b5505619ab7e8d58d1e8dc1037ac0629ec4"
 
 [[package]]
 name = "emu198x-zilog-z80"
-version = "0.9.1"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "476e0409015673dd241bb1f451f281546c743a9db723a8278a5a68f5cdadd565"
+checksum = "b8cb24eef19a4e25404a185301c3a2a596ef11fdc86cf257477c1cf6a53a0d96"
 dependencies = [
  "serde",
 ]
@@ -776,7 +776,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2201,7 +2201,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3056,7 +3056,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

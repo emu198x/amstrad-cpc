@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.63.4](https://github.com/emu198x/amstrad-cpc/compare/emu198x-amstrad-cpc-v0.63.3...emu198x-amstrad-cpc-v0.63.4) - 2027-01-01
+
+### Fixed
+
+- accept a disc command after a seek the program never acknowledged
+
 ## [0.63.3](https://github.com/emu198x/amstrad-cpc/compare/emu198x-amstrad-cpc-v0.63.2...emu198x-amstrad-cpc-v0.63.3) - 2026-12-30
 
 ### Fixed

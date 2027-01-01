@@ -2003,7 +2003,7 @@ mod tests {
                 }
                 8..=10 if model.has_disc() => {
                     let command: &[u8] = match rng(6) {
-                        0 => &[0x03, 0xF0, 0x02],
+                        0 => &[0x03, 0xF0, 0x03], // Non-DMA: a CPC has no DMA
                         1 => &[0x0F, 0, 2],
                         2 => &[0x07, 0],
                         3 => &[0x46, 0, 0, 0, 1, 1, 9, 10, 255],
